@@ -6,7 +6,8 @@
   "remoteUser": "vscode",
   "shutdownAction": "stopCompose",
   "postCreateCommand": "uv sync --locked",
-  "waitFor": "postCreateCommand",
+  "postStartCommand": "bash .devcontainer/start-portal.sh",
+  "waitFor": "postStartCommand",
   "forwardPorts": [8765],
   "portsAttributes": {
     "8765": {
