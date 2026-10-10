@@ -2,13 +2,14 @@
 
 GitHub CopilotとVS Codeで、既存アプリの理解・要件整理・実装・テスト・レビューを
 体験するための、**架空データだけを使うローカル研修用アプリ**です。
-Azure、Azure DevOps、GitHubのリモート、外部AI APIは動作に必要ありません。
+アプリ本体の実行に、Azure、Azure DevOps、GitHubのリモート、外部AI APIは必要ありません。
 Copilotそのものをオフラインで使えるという意味ではありません。
 
 > このリポジトリは、Privateのサンプルアプリです。`main` は絞り込み未実装の初期アプリです。
 > 部署・状態の絞り込みの完成例は `workshop/filtering.patch` にあります。
-> clone後は `uv sync --locked` から始めてください。初回は `pypi.org` と
-> `files.pythonhosted.org` への接続が必要です。
+> ホスト上で実行する場合は、clone後に `uv sync --locked` から始めてください。
+> Dev Containerでは依存関係を自動で準備します。初回の依存取得には
+> `pypi.org` と `files.pythonhosted.org` への接続が必要です。
 
 ## 技術選定と設計
 
@@ -39,6 +40,8 @@ Python 3.14を既定とし、3.13も対象にしています。依存関係は`u
 
 ## インストールと起動
 
+### ホスト上で実行する場合
+
 Pythonとuvが必要です。完成例の差分適用と差分の自動テストにはGitも使います。
 依存の取得先は公開PyPIです。初回は`pypi.org`と`files.pythonhosted.org`への接続が必要です。
 インストール後、アプリの操作・テストに外部接続は必要ありません。
@@ -58,6 +61,66 @@ uv run --locked python -m request_portal serve --port 8765
 開発サーバーを使いますが、デバッガーと自動再読み込みは有効にしていません。
 コードを変更したら、一度停止して起動し直してください。
 再起動によりフォームの確認用トークンが変わるため、開いた入力画面は再読み込みします。
+
+### Dev Containerで実行する場合
+
+CodespacesとローカルのVS Codeで、同じ開発環境を利用できます。
+Python 3.14、uv、Gitをコンテナー内に用意し、アプリと開発用の依存関係は
+作成時の`uv sync --locked`で準備します。アプリは自動では起動しません。
+
+| ファイル | 責務 |
+| --- | --- |
+| `.devcontainer\Dockerfile` | Pythonと開発ツールのイメージ。uvはバージョンを固定 |
+| `.devcontainer\compose.yaml` | 単一コンテナーのビルド、ソースのマウント、実行ユーザー、環境変数 |
+| `.devcontainer\devcontainer.json` | VS Code／Codespacesとの連携、拡張機能、依存の初期化、ポート転送 |
+
+**VS Code（ローカル）**では、DockerとDev Containers拡張が必要です。
+WindowsではLinuxコンテナーを実行できるDocker Desktopなどを使います。
+ホスト側にPythonやuvをインストールする必要はありません。
+cloneしたフォルダーをVS Codeで開き、コマンドパレットから
+**Dev Containers: Reopen in Container**を実行してください。
+
+**Codespaces**では、GitHubのリポジトリ画面の**Code → Codespaces**から、
+この設定を含むブランチを選んで開きます。Codespacesの利用権限と課金設定を確認してください。
+既存のCodespaceへ設定を追加した場合は、**Codespaces: Rebuild Container**を実行します。
+
+依存の準備が終わったら、コンテナー内のターミナルで起動します。
+コンテナー内のシェルとパスはLinux形式です。
+
+```bash
+uv run --locked python -m request_portal serve --port 8765
+```
+
+画面は**Ports**タブに表示された転送先のURLから開いてください。
+アプリはコンテナー内の`127.0.0.1:8765`だけで待ち受けます。
+Composeの`ports`によるホストへの公開や、`0.0.0.0`への変更は行いません。
+Codespacesの**Port Visibility**は**Private**を維持してください。
+アプリに認証がないため、Publicや組織共有へ変更しないでください。
+Codespaces内では、`CODESPACE_NAME`、`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`、
+起動ポートから組み立てた自分の転送先Hostだけを、localhostに加えて許可します。
+ローカル実行のHost制限は変更しません。
+停止はターミナルで**Ctrl+C**です。コードを変更したら停止して起動し直します。
+
+Linux用の仮想環境は`/home/vscode/.venv`に作成し、ホスト側の`.venv`とは共有しません。
+Python／Pylance／Ruff拡張もこの環境に合わせて設定します。
+コンテナーを再作成した場合は依存を再準備します。定義を変更した場合は
+ローカルでは**Dev Containers: Rebuild Container**、Codespacesでは
+**Codespaces: Rebuild Container**を実行してください。
+
+専用デモDBは、マウントされたワークスペースの`instance/portal-demo.sqlite3`に保存します。
+ワークスペースが残る停止・再起動・コンテナー再作成では申請データを維持します。
+**Codespace自体を削除すると、ワークスペース内のDBも保持されません。**
+
+初回はMCRのイメージ、拡張機能、公開PyPIのuvと依存を取得するため、外部接続が必要です。
+これはアプリの操作に外部APIを使うという意味ではありません。
+コンテナー内でも、次のコマンドで回帰テストと静的確認を実行できます。
+
+```bash
+uv run --locked pytest -q
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
+```
 
 ### データの準備とリセット
 
@@ -96,6 +159,7 @@ uv run --locked mypy
 ### 実ブラウザーでの確認（任意）
 
 Windowsにインストール済みのMicrosoft Edgeを使う反復確認も用意しています。
+この確認はWindowsのホスト上で実行してください。Dev Container内にはEdgeを追加しません。
 ブラウザー確認用の依存は任意の`browser`グループに分け、アプリの実行には使いません。
 別のターミナルでポータルを起動し、初期データ12件の状態で実行してください。
 この確認は**専用デモDBへ架空申請を2件追加し、承認と差し戻しを行います**。

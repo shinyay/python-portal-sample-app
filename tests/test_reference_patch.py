@@ -53,6 +53,7 @@ def starter_copy(tmp_path: Path) -> Path:
         ROOT,
         directory,
         ignore=shutil.ignore_patterns(
+            ".git",
             ".venv",
             ".venv313",
             ".venv-browser",
@@ -91,7 +92,7 @@ def test_reference_patch_passes_behavior_and_reverses_exactly(starter_copy: Path
         sys.executable,
         "-m",
         "pytest",
-        "tests\\test_filtering.py",
+        str(Path("tests") / "test_filtering.py"),
         "-q",
         "--tb=short",
         "-p",

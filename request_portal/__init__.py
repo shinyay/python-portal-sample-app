@@ -148,7 +148,7 @@ def create_app(config: Mapping[str, object] | None = None) -> Flask:
         code = error.code or 500
         message = g.get("public_error") or _ERROR_MESSAGES.get(code, "操作を完了できませんでした。")
         if isinstance(error, SecurityError):
-            message = "許可されていないHostです。127.0.0.1またはlocalhostで開いてください。"
+            message = "許可されていないHostです。許可された開発環境のURLで開いてください。"
         if request.path.startswith("/api/"):
             return jsonify(error={"code": code, "message": message}), code
         if isinstance(error, SecurityError):

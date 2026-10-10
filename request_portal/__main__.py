@@ -1,5 +1,7 @@
 import argparse
 import io
+import os
+import re
 import sqlite3
 import sys
 from collections.abc import Sequence
@@ -18,6 +20,29 @@ def _port(value: str) -> int:
     if not 1 <= port <= 65535:
         raise argparse.ArgumentTypeError("ポート番号は1〜65535で指定してください。")
     return port
+
+
+def _codespaces_host(port: int) -> str | None:
+    if os.environ.get("CODESPACES") != "true":
+        return None
+    name = os.environ.get("CODESPACE_NAME", "")
+    domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
+    host = f"{name}-{port}.{domain}"
+    if (
+        not name
+        or not domain
+        or "." in name
+        or len(host) > 253
+        or any(
+            re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label) is None
+            for label in host.split(".")
+        )
+    ):
+        raise ValueError(
+            "Codespacesの転送先情報が不正です。"
+            "CODESPACE_NAMEとGITHUB_CODESPACES_PORT_FORWARDING_DOMAINを確認してください。"
+        )
+    return host
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -43,7 +68,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             reset_demo(DEFAULT_DATABASE)
             print(f"専用デモデータを12件に戻しました: {DEFAULT_DATABASE}")
         else:
+            forwarded_host = _codespaces_host(args.port)
             app = create_app()
+            if forwarded_host is not None:
+                app.config["TRUSTED_HOSTS"].append(forwarded_host)
             with make_server("127.0.0.1", args.port, app, threaded=True) as server:
                 print(f"社内申請ポータル: http://127.0.0.1:{args.port}/requests", flush=True)
                 print(
