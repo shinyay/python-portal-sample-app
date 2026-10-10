@@ -66,7 +66,8 @@ uv run --locked python -m request_portal serve --port 8765
 
 CodespacesとローカルのVS Codeで、同じ開発環境を利用できます。
 Python 3.14、uv、Gitをコンテナー内に用意し、アプリと開発用の依存関係は
-作成時の`uv sync --locked`で準備します。アプリは自動では起動しません。
+作成時の`uv sync --locked`で準備します。準備後にアプリを自動起動し、応答可能に
+なるまでDev Containerの起動完了を待ちます。
 
 | ファイル | 責務 |
 | --- | --- |
@@ -84,14 +85,8 @@ cloneしたフォルダーをVS Codeで開き、コマンドパレットから
 この設定を含むブランチを選んで開きます。Codespacesの利用権限と課金設定を確認してください。
 既存のCodespaceへ設定を追加した場合は、**Codespaces: Rebuild Container**を実行します。
 
-依存の準備が終わったら、コンテナー内のターミナルで起動します。
-コンテナー内のシェルとパスはLinux形式です。
-
-```bash
-uv run --locked python -m request_portal serve --port 8765
-```
-
-画面は**Ports**タブに表示された転送先のURLから開いてください。
+Dev Containerの起動が完了したら、画面は**Ports**タブに表示された転送先のURLから
+開いてください。
 アプリはコンテナー内の`127.0.0.1:8765`だけで待ち受けます。
 Composeの`ports`によるホストへの公開や、`0.0.0.0`への変更は行いません。
 Codespacesの**Port Visibility**は**Private**を維持してください。
@@ -99,7 +94,8 @@ Codespacesの**Port Visibility**は**Private**を維持してください。
 Codespaces内では、`CODESPACE_NAME`、`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`、
 起動ポートから組み立てた自分の転送先Hostだけを、localhostに加えて許可します。
 ローカル実行のHost制限は変更しません。
-停止はターミナルで**Ctrl+C**です。コードを変更したら停止して起動し直します。
+Dev Containerを停止するとアプリも停止します。コードを変更した場合はDev Containerを
+再起動してください。
 
 Linux用の仮想環境は`/home/vscode/.venv`に作成し、ホスト側の`.venv`とは共有しません。
 Python／Pylance／Ruff拡張もこの環境に合わせて設定します。

@@ -1,8 +1,19 @@
+import json
 import tomllib
 from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_devcontainer_waits_for_the_portal_to_start() -> None:
+    config = json.loads(
+        (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    )
+    assert config["postCreateCommand"] == "uv sync --locked"
+    assert config["postStartCommand"] == "bash .devcontainer/start-portal.sh"
+    assert config["waitFor"] == "postStartCommand"
+    assert config["forwardPorts"] == [8765]
 
 
 def test_distribution_uses_public_dependency_sources() -> None:
