@@ -185,11 +185,6 @@ Remove-Item Env:\UV_PROJECT_ENVIRONMENT
 
 ## 演習の開始点
 
-演習では講師が指定するチャットの主モデルを選択し、**AutoとHydraFusionは使用しません**。
-モデル選択による変動要因を減らす方針であり、同じ出力の再現を保証するものではありません。
-参加前の確認事項と両機能の詳しい解説は、
-[トークンエコノミーとモデル選択](workshop/model-selection.md)を参照してください。
-
 配布された状態が**初期アプリ**です。画面上部と`/healthz`の`stage: starter`で確認できます。
 部署・状態による絞り込みを、画面とバックエンドの両方へ追加してください。
 作成・詳細・状態変更は、変更前から動く機能として回帰確認に使います。
@@ -256,10 +251,10 @@ uv run --locked pytest -q
 出力を短くするだけでなく、不要な探索ややり直しを減らす観点で振り返ります。
 利用量の計測器やAI APIはアプリに組み込んでいません。削減率は未測定です。
 
-詳しい方法は[Token Economy実践ガイド](workshop/token-economy.md)にまとめています。
-コンテキスト、検索、指示、会話、キャッシュ、推論、ツール、委譲を横断し、
-実施手順・副作用・計測方法・このアプリでの依頼例を説明しています。
-モデルの使い分けは[モデル選択の解説](workshop/model-selection.md)を参照してください。
+ワークショップの設計・解説資料は、題材アプリとは分けて
+[教材リポジトリ](https://github.com/shinyay/github-copilot-agentic-workshop-with-token-economy)で管理しています。
+[モデル選択の解説](https://github.com/shinyay/github-copilot-agentic-workshop-with-token-economy/blob/main/docs/reference/model-selection.md)と
+[Token Economy実践ガイド](https://github.com/shinyay/github-copilot-agentic-workshop-with-token-economy/blob/main/docs/reference/token-economy.md)の閲覧には、教材リポジトリへのアクセス権限が必要です。
 
 ## 本番システムとの境界
 
