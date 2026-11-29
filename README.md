@@ -7,8 +7,8 @@ Copilotそのものをオフラインで使えるという意味ではありま�
 
 > このリポジトリは、Privateのサンプルアプリです。`main` は絞り込み未実装の初期アプリです。
 > 部署・状態の絞り込みの完成例は `workshop/filtering.patch` にあります。
-> ホスト上で実行する場合は、clone後に `uv sync --locked` から始めてください。
-> Dev Containerでは依存関係を自動で準備します。初回の依存取得には
+> Dockerを使えない環境では、「ホスト上で実行する場合」の手順で、Dev Containerと同じ状態を準備してください。
+> Dev Containerでは依存関係を自動で準備します。どちらも、初回の依存取得には
 > `pypi.org` と `files.pythonhosted.org` への接続が必要です。
 
 ## 技術選定と設計
@@ -42,13 +42,129 @@ Python 3.14を既定とし、3.13も対象にしています。依存関係は`u
 
 ### ホスト上で実行する場合
 
-Pythonとuvが必要です。完成例の差分適用と差分の自動テストにはGitも使います。
-依存の取得先は公開PyPIです。初回は`pypi.org`と`files.pythonhosted.org`への接続が必要です。
+Dockerを使わず、WindowsにPythonとuvを入れて、Dev Containerと同じ状態を準備します。
+必要なのは、Python 3.14、PyPIのパッケージ、Git、VS Codeです。Gitは、版の確認と、
+完成例の差分適用・差分の自動テストに使います。コマンドはPowerShellで実行します。
+
+| 項目 | Dev Container | ホスト上 |
+| --- | --- | --- |
+| Python | イメージのPython 3.14 | python.orgのPython 3.14。3.15は対象外 |
+| uv | `pip install uv==0.13.0` | 同じコマンド |
+| 依存 | `uv sync --locked` | 同じコマンド |
+| 仮想環境 | `/home/vscode/.venv` | 作業フォルダーの`.venv` |
+| VS Codeの拡張機能と設定 | `devcontainer.json` | `.vscode\extensions.json`と`.vscode\settings.json` |
+| 改行と文字コード | Linuxのため、LFとUTF-8 | `.vscode\settings.json`で、LFと`PYTHONUTF8=1` |
+| アプリの起動 | 自動 | ターミナルで起動 |
+
 インストール後、アプリの操作・テストに外部接続は必要ありません。
-以下はPowerShellで、`request-portal`フォルダー内から実行する例です。
+
+#### 1. 事前に確認すること
+
+- Pythonの入手に`www.python.org`、依存の初回取得に`pypi.org`と`files.pythonhosted.org`へ接続できること。
+  社内で承認されたミラーしか使えない場合は、後述の「社内ミラーを使う場合」に従います。
+- 入れたパッケージのコマンド（`.venv\Scripts`の`pytest.exe`、`ruff.exe`、`mypy.exe`）を実行できること。
+  これらには電子署名がないため、署名のない実行ファイルを止める設定の端末では動かないことがあります。
+- 作業フォルダーを、OneDriveの同期対象（ドキュメント、デスクトップなど）ではない、短いパスに置くこと。
+  例：`C:\Users\<ユーザー名>\work\request-portal`。`.venv`には多数のファイルがあり、
+  パスが長いとWindowsのパス長の上限に達することがあります。
+
+#### 2. Python 3.14を入れる
+
+[python.orgのWindows版のページ](https://www.python.org/downloads/windows/)から、
+Python 3.14系の最新版の**Windows installer (64-bit)**を入手します。ARM版のPCでは**ARM64**を選びます。
+一覧の先頭にある最新版のPython 3.15は、このアプリの対象外です。
+
+インストーラーの最初の画面で、下部の**Add python.exe to PATH**をオンにします。
+管理者権限を使えない場合は、**Use admin privileges when installing py.exe**をオフにします。
+**Install Now**を選ぶと、ユーザーのフォルダーに入ります。
+完了画面の**Disable path length limit**には管理者権限が必要です。選ばなくても構いません。
+
+新しいPowerShellを開き、版と場所を確かめます。
 
 ```powershell
-uv sync --locked
+python --version
+(Get-Command python).Source
+```
+
+`Python 3.14.x`と、`...\AppData\Local\Programs\Python\Python314\python.exe`が表示されれば準備できています。
+`...\Microsoft\WindowsApps\python.exe`が表示される場合は、PATHへの追加が反映されていません。
+PowerShellを開き直しても変わらなければ、インストール時の選択を確かめてください。
+
+#### 3. uvを入れる
+
+Dev ContainerのDockerfileと同じく、版を固定してpipで入れます。
+
+```powershell
+python -m pip install uv==0.13.0
+uv --version
+```
+
+`uv 0.13.0`と表示されれば完了です。
+
+#### 4. 依存を準備する
+
+開始版の作業フォルダー（`request-portal`）へ移動して実行します。
+
+```powershell
+uv python find
+uv sync --locked --no-python-downloads
+```
+
+`uv python find`が手順2のPythonを表示することを確かめてから、`uv sync`を実行します。
+`--no-python-downloads`は、Python 3.14が見つからないときに、uvが別のPythonをインターネットから
+取得しないようにする指定です。依存は`uv.lock`のとおりに入り、`uv.lock`は変更されません。
+
+証明書のエラー（`invalid peer certificate`など）で失敗する場合は、通信を検査する社内のプロキシを
+経由している可能性があります。uvは既定で同梱のルート証明書を使うため、Windowsの証明書ストアを
+使うよう指定して、もう一度実行します。証明書の検証を無効にする設定は使いません。
+プロキシの指定が必要な場合は、社内の案内に従って`HTTPS_PROXY`を設定します。
+
+```powershell
+$env:UV_SYSTEM_CERTS = "true"
+uv sync --locked --no-python-downloads
+```
+
+#### 5. VS Codeを準備する
+
+作業フォルダーをVS Codeで開き、信頼を確認したうえで、次の拡張機能を入れます。
+Dev Containerと同じものです。`.vscode\extensions.json`で推奨しているため、通知の**Install**からも入れられます。
+
+| 拡張機能 | ID | 主な用途 |
+| --- | --- | --- |
+| Python | `ms-python.python` | 仮想環境の選択、テストの実行 |
+| Pylance | `ms-python.vscode-pylance` | 補完、型の確認 |
+| Ruff | `charliermarsh.ruff` | lintと書式の表示 |
+
+`.vscode\settings.json`は、Dev Containerと同じテストとRuffの設定に、Windows用の二つを加えています。
+新しいファイルの改行をLFにする`files.eol`と、VS Codeのターミナルで`PYTHONUTF8=1`を設定する
+`terminal.integrated.env.windows`です。Windowsの既定のCRLFでは`ruff format --check .`が失敗し、
+日本語Windowsの既定の文字コード（cp932）では、`encoding`を指定しないUTF-8ファイルの読み込みが失敗します。
+ターミナルの設定は、信頼したフォルダーでだけ使われます。仮想環境のパスはDev Containerと異なるため、
+`.vscode\settings.json`には書いていません。
+
+画面下端のステータスバーで、Pythonが`.venv`の3.14になっていることを確かめます。
+違う場合は、表示を選んで`.venv`を選びます。拡張機能を入れられない環境でも、確認はターミナルのコマンドで行えます。
+
+#### 6. Dev Containerと同じ状態かを確かめる
+
+フォルダーを信頼した後に開いた、VS Codeの新しいターミナルで実行します。
+VS Code以外のPowerShellで実行する場合は、先に`$env:PYTHONUTF8 = "1"`を実行します。
+
+```powershell
+uv --version
+uv run --locked python -c "import sys; print(sys.version.split()[0], sys.flags.utf8_mode)"
+uv run --locked pytest -q
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
+```
+
+`uv 0.13.0`と`3.14.x 1`が表示され、残りの四つが成功すれば準備は完了です。
+`1`は、PythonのUTF-8モードが有効という意味です。
+
+アプリは、専用のターミナルで起動します。
+
+```powershell
 uv run --locked python -m request_portal serve --port 8765
 ```
 
@@ -61,6 +177,23 @@ uv run --locked python -m request_portal serve --port 8765
 開発サーバーを使いますが、デバッガーと自動再読み込みは有効にしていません。
 コードを変更したら、一度停止して起動し直してください。
 再起動によりフォームの確認用トークンが変わるため、開いた入力画面は再読み込みします。
+
+#### 社内ミラーを使う場合
+
+`uv.lock`は、公開PyPIの取得先を記録しています。`files.pythonhosted.org`に接続できず、
+社内で承認されたミラーしか使えない環境では、`uv sync --locked`は失敗します。
+ミラーを指定しても、`--locked`ではロックの更新が必要と判定されます。
+`uv.lock`を書き換えずに、ロックと同じ版とハッシュで入れるには、手順4の代わりに次を実行します。
+`<ミラーのURL>`には、社内のPyPIミラーのsimpleインデックスのURLを指定します。
+
+```powershell
+uv export --quiet --locked --offline --no-emit-project --format requirements.txt -o "$env:TEMP\request-portal-locked.txt"
+uv venv --no-python-downloads
+uv pip sync --require-hashes --index-url <ミラーのURL> "$env:TEMP\request-portal-locked.txt"
+```
+
+ハッシュが一つでも一致しなければ、インストールは失敗します。
+以後の`uv run --locked`は、この環境を追加の取得なしで使います。
 
 ### Dev Containerで実行する場合
 
@@ -171,10 +304,13 @@ Remove-Item Env:\UV_PROJECT_ENVIRONMENT
 明暗の配色、375px幅、Tab／Enter／矢印キーでの操作を確認し、スクリーンショットと
 JSONレポートを保存します。終了後はサーバーを停止し、必要なら専用データをリセットします。
 ブラウザー本体のダウンロードや外部ページへのアクセスは行いません。
+社内ミラーを使う場合は、`uv sync --locked --group browser`の代わりに、「社内ミラーを使う場合」の手順を
+次のように変えて実行します。`uv export`に`--group browser`を加え、`uv venv .venv-browser --no-python-downloads`で
+環境を作り、`uv pip sync`に`--python .venv-browser\Scripts\python.exe`を加えます。
 
 ### Python 3.13での確認
 
-既定の`.venv`を上書きしないよう環境を分けます。
+Python 3.13を別に入れたうえで、既定の`.venv`を上書きしないよう環境を分けます。
 
 ```powershell
 $env:UV_PROJECT_ENVIRONMENT = ".venv313"
