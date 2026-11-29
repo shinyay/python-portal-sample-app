@@ -10,6 +10,7 @@ Copilotそのものをオフラインで使えるという意味ではありま�
 > Dockerを使えない環境では、「ホスト上で実行する場合」の手順で、Dev Containerと同じ状態を準備してください。
 > Dev Containerでは依存関係を自動で準備します。どちらも、初回の依存取得には
 > `pypi.org` と `files.pythonhosted.org` への接続が必要です。
+> ホスト上では、社内で承認されたPyPIのミラーも使えます。
 
 ## 技術選定と設計
 
@@ -60,8 +61,8 @@ Dockerを使わず、WindowsにPythonとuvを入れて、Dev Containerと同じ�
 
 #### 1. 事前に確認すること
 
-- Pythonの入手に`www.python.org`、依存の初回取得に`pypi.org`と`files.pythonhosted.org`へ接続できること。
-  社内で承認されたミラーしか使えない場合は、後述の「社内ミラーを使う場合」に従います。
+- Pythonの入手に`www.python.org`、uvと依存の初回取得に`pypi.org`と`files.pythonhosted.org`へ接続できること。
+  社内で承認されたミラーしか使えない場合は、手順3と手順4を、後述の「社内ミラーを使う場合」のとおりに変えます。
 - 入れたパッケージのコマンド（`.venv\Scripts`の`pytest.exe`、`ruff.exe`、`mypy.exe`）を実行できること。
   これらには電子署名がないため、署名のない実行ファイルを止める設定の端末では動かないことがあります。
 - 作業フォルダーを、OneDriveの同期対象（ドキュメント、デスクトップなど）ではない、短いパスに置くこと。
@@ -72,7 +73,7 @@ Dockerを使わず、WindowsにPythonとuvを入れて、Dev Containerと同じ�
 
 [python.orgのWindows版のページ](https://www.python.org/downloads/windows/)から、
 Python 3.14系の最新版の**Windows installer (64-bit)**を入手します。ARM版のPCでは**ARM64**を選びます。
-一覧の先頭にある最新版のPython 3.15は、このアプリの対象外です。
+Python 3.15以降は、このアプリの対象外です。最新版（Latest）ではなく、版の番号が3.14で始まるものを選んでください。
 
 インストーラーの最初の画面で、下部の**Add python.exe to PATH**をオンにします。
 管理者権限を使えない場合は、**Use admin privileges when installing py.exe**をオフにします。
@@ -100,6 +101,7 @@ uv --version
 ```
 
 `uv 0.13.0`と表示されれば完了です。
+接続のエラーで失敗し、社内で承認されたミラーを使う場合は、「社内ミラーを使う場合」のコマンドで入れます。
 
 #### 4. 依存を準備する
 
@@ -123,6 +125,9 @@ uv sync --locked --no-python-downloads
 $env:UV_SYSTEM_CERTS = "true"
 uv sync --locked --no-python-downloads
 ```
+
+`files.pythonhosted.org`に接続できずに失敗し、社内で承認されたミラーを使う場合は、
+「社内ミラーを使う場合」へ進みます。失敗した`uv sync`が残した`.venv`は、その手順で作り直します。
 
 #### 5. VS Codeを準備する
 
@@ -181,19 +186,33 @@ uv run --locked python -m request_portal serve --port 8765
 #### 社内ミラーを使う場合
 
 `uv.lock`は、公開PyPIの取得先を記録しています。`files.pythonhosted.org`に接続できず、
-社内で承認されたミラーしか使えない環境では、`uv sync --locked`は失敗します。
-ミラーを指定しても、`--locked`ではロックの更新が必要と判定されます。
-`uv.lock`を書き換えずに、ロックと同じ版とハッシュで入れるには、手順4の代わりに次を実行します。
+社内で承認されたミラーしか使えない環境では、手順3と手順4を次のように変えます。
 `<ミラーのURL>`には、社内のPyPIミラーのsimpleインデックスのURLを指定します。
+
+手順3では、uvの取得先にミラーを指定します。
+
+```powershell
+python -m pip install --index-url <ミラーのURL> uv==0.13.0
+uv --version
+```
+
+手順4では、`uv sync --locked`の代わりに次を実行します。ミラーを指定しても、`--locked`では
+ロックの更新が必要と判定されるためです。`uv.lock`を書き換えずに、ロックと同じ版とハッシュで入れます。
+`--clear`は、失敗した`uv sync`が残した`.venv`を作り直す指定です。
 
 ```powershell
 uv export --quiet --locked --offline --no-emit-project --format requirements.txt -o "$env:TEMP\request-portal-locked.txt"
-uv venv --no-python-downloads
+uv venv --clear --no-python-downloads
 uv pip sync --require-hashes --index-url <ミラーのURL> "$env:TEMP\request-portal-locked.txt"
 ```
 
 ハッシュが一つでも一致しなければ、インストールは失敗します。
 以後の`uv run --locked`は、この環境を追加の取得なしで使います。
+
+この環境では、`.venv`のない作業フォルダーで`uv run`を実行すると、依存を取得できずに失敗します。
+`.venv`を除いて作業フォルダーをコピーした場合は、コピーでも上の3行を実行して環境を作ります。
+実ブラウザーでの確認とPython 3.13での確認の`uv sync --locked`も、同じ理由で失敗します。
+それぞれの節にある、社内ミラーを使う場合のコマンドで入れてください。
 
 ### Dev Containerで実行する場合
 
@@ -304,9 +323,13 @@ Remove-Item Env:\UV_PROJECT_ENVIRONMENT
 明暗の配色、375px幅、Tab／Enter／矢印キーでの操作を確認し、スクリーンショットと
 JSONレポートを保存します。終了後はサーバーを停止し、必要なら専用データをリセットします。
 ブラウザー本体のダウンロードや外部ページへのアクセスは行いません。
-社内ミラーを使う場合は、`uv sync --locked --group browser`の代わりに、「社内ミラーを使う場合」の手順を
-次のように変えて実行します。`uv export`に`--group browser`を加え、`uv venv .venv-browser --no-python-downloads`で
-環境を作り、`uv pip sync`に`--python .venv-browser\Scripts\python.exe`を加えます。
+社内ミラーを使う場合は、2行目の`uv sync`の代わりに、次の3行を実行します。
+
+```powershell
+uv export --quiet --locked --offline --no-emit-project --group browser --format requirements.txt -o "$env:TEMP\request-portal-browser.txt"
+uv venv .venv-browser --clear --no-python-downloads
+uv pip sync --python .venv-browser\Scripts\python.exe --require-hashes --index-url <ミラーのURL> "$env:TEMP\request-portal-browser.txt"
+```
 
 ### Python 3.13での確認
 
@@ -317,6 +340,14 @@ $env:UV_PROJECT_ENVIRONMENT = ".venv313"
 uv sync --locked --python 3.13
 uv run --locked --python 3.13 pytest -q
 Remove-Item Env:\UV_PROJECT_ENVIRONMENT
+```
+
+社内ミラーを使う場合は、2行目の`uv sync`の代わりに、次の3行を実行します。
+
+```powershell
+uv export --quiet --locked --offline --no-emit-project --format requirements.txt -o "$env:TEMP\request-portal-locked.txt"
+uv venv .venv313 --clear --python 3.13 --no-python-downloads
+uv pip sync --python .venv313\Scripts\python.exe --require-hashes --index-url <ミラーのURL> "$env:TEMP\request-portal-locked.txt"
 ```
 
 ## 演習の開始点
