@@ -7,13 +7,31 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_devcontainer_waits_for_the_portal_to_start() -> None:
-    config = json.loads(
-        (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
-    )
+    config = json.loads((ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8"))
     assert config["postCreateCommand"] == "uv sync --locked"
     assert config["postStartCommand"] == "bash .devcontainer/start-portal.sh"
     assert config["waitFor"] == "postStartCommand"
     assert config["forwardPorts"] == [8765]
+
+
+def test_host_vscode_settings_match_the_devcontainer() -> None:
+    container = json.loads(
+        (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    )["customizations"]["vscode"]
+    recommended = json.loads((ROOT / ".vscode" / "extensions.json").read_text(encoding="utf-8"))
+    assert recommended["recommendations"] == container["extensions"]
+    settings = json.loads((ROOT / ".vscode" / "settings.json").read_text(encoding="utf-8"))
+    # The workspace file also applies inside the container, so it must not override
+    # the container's Linux interpreter path.
+    assert "python.defaultInterpreterPath" not in settings
+    shared = {
+        key: value
+        for key, value in container["settings"].items()
+        if key != "python.defaultInterpreterPath"
+    }
+    assert {key: settings.get(key) for key in shared} == shared
+    assert settings["files.eol"] == "\n"
+    assert settings["terminal.integrated.env.windows"] == {"PYTHONUTF8": "1"}
 
 
 def test_distribution_uses_public_dependency_sources() -> None:
