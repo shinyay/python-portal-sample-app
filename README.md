@@ -50,17 +50,22 @@ Dockerを使わず、WindowsにPythonとuvを入れて、Dev Containerと同じ�
 | 項目 | Dev Container | ホスト上 |
 | --- | --- | --- |
 | Python | イメージのPython 3.14 | python.orgのPython 3.14。3.15は対象外 |
-| uv | `pip install uv==0.13.0` | 同じコマンド |
-| 依存 | `uv sync --locked` | 同じコマンド |
+| uv | `pip install uv==0.13.0` | 同じ版をpipで入れる |
+| 依存 | `uv sync --locked` | 同じコマンド（Pythonの自動取得は止める） |
 | 仮想環境 | `/home/vscode/.venv` | 作業フォルダーの`.venv` |
 | VS Codeの拡張機能と設定 | `devcontainer.json` | `.vscode\extensions.json`と`.vscode\settings.json` |
-| 改行と文字コード | Linuxのため、LFとUTF-8 | `.vscode\settings.json`で、LFと`PYTHONUTF8=1` |
+| 改行と文字コード | Linuxのため、LFとUTF-8 | `.vscode\settings.json`で、LFと、VS Codeのターミナルでの`PYTHONUTF8=1` |
 | アプリの起動 | 自動 | ターミナルで起動 |
+
+Dev Containerのイメージに含まれるほかのツール（pipxで入るPythonの開発ツールやzshなど）は入れません。
+テストと静的確認は、どちらの環境でも`uv run --locked`で、ロックに記録された版を使います。
 
 インストール後、アプリの操作・テストに外部接続は必要ありません。
 
 #### 1. 事前に確認すること
 
+- GitとVS Codeが入っていること。Gitは`git --version`で確かめます。
+  テストの一部（完成例の差分の確認）は、Gitを使います。
 - Pythonの入手に`www.python.org`、uvと依存の初回取得に`pypi.org`と`files.pythonhosted.org`へ接続できること。
   社内で承認されたミラーしか使えない場合は、手順3と手順4を、後述の「社内ミラーを使う場合」のとおりに変えます。
 - 入れたパッケージのコマンド（`.venv\Scripts`の`pytest.exe`、`ruff.exe`、`mypy.exe`）を実行できること。
@@ -81,6 +86,8 @@ Python 3.15以降は、このアプリの対象外です。最新版（Latest）
 完了画面の**Disable path length limit**には管理者権限が必要です。選ばなくても構いません。
 
 新しいPowerShellを開き、版と場所を確かめます。
+VS Codeを開いていた場合は、すべてのウィンドウを閉じてから開き直します。
+開いたままのVS Codeのターミナルには、インストールで変わったPATHが反映されません。
 
 ```powershell
 python --version
@@ -88,6 +95,7 @@ python --version
 ```
 
 `Python 3.14.x`と、`...\AppData\Local\Programs\Python\Python314\python.exe`が表示されれば準備できています。
+ARM64版では、フォルダー名が`Python314-arm64`になります。
 `...\Microsoft\WindowsApps\python.exe`が表示される場合は、PATHへの追加が反映されていません。
 PowerShellを開き直しても変わらなければ、インストール時の選択を確かめてください。
 
@@ -101,6 +109,9 @@ uv --version
 ```
 
 `uv 0.13.0`と表示されれば完了です。
+`uv`が見つからない場合は、pipの出力に、`Scripts`フォルダーがPATHにないという警告
+（`which is not on PATH`）が出ていないか確かめます。手順2のとおりユーザーのフォルダーに入れたPythonでは、
+この警告は出ません。警告が出た場合は、別のPythonが使われていないか、手順2の確認からやり直します。
 接続のエラーで失敗し、社内で承認されたミラーを使う場合は、「社内ミラーを使う場合」のコマンドで入れます。
 
 #### 4. 依存を準備する
@@ -147,6 +158,14 @@ Dev Containerと同じものです。`.vscode\extensions.json`で推奨してい
 ターミナルの設定は、信頼したフォルダーでだけ使われます。仮想環境のパスはDev Containerと異なるため、
 `.vscode\settings.json`には書いていません。
 
+`PYTHONUTF8=1`は、VS Codeのターミナルで実行したコマンドに効きます。
+テスト（Testing）の画面から実行したテストのように、ターミナルを使わずに動くPythonには効きません。
+このREADMEと研修の教材では、確認をターミナルのコマンドで行います。
+
+組織の設定でPowerShellのスクリプトの実行が止められている端末では、ターミナルを開いたときに、
+仮想環境を有効にするコマンドがエラーになることがあります。このREADMEのコマンドは、`uv run`で
+仮想環境を使うため、そのまま進められます。実行ポリシーは変更しないでください。
+
 画面下端のステータスバーで、Pythonが`.venv`の3.14になっていることを確かめます。
 違う場合は、表示を選んで`.venv`を選びます。拡張機能を入れられない環境でも、確認はターミナルのコマンドで行えます。
 
@@ -188,6 +207,7 @@ uv run --locked python -m request_portal serve --port 8765
 `uv.lock`は、公開PyPIの取得先を記録しています。`files.pythonhosted.org`に接続できず、
 社内で承認されたミラーしか使えない環境では、手順3と手順4を次のように変えます。
 `<ミラーのURL>`には、社内のPyPIミラーのsimpleインデックスのURLを指定します。
+ミラーに認証が必要な場合は、社内の案内に従って設定します。資格情報は、ファイルやコマンドの履歴に残さないようにします。
 
 手順3では、uvの取得先にミラーを指定します。
 
